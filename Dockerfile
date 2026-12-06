@@ -1,26 +1,18 @@
 FROM golang:1.27 AS builder
 
-# Install UPX for binary compression, and CA certs for outbound HTTPS
-# (the app calls the NYT Wordle API), since the final image has no package manager to fetch them.
-RUN apt-get update && apt-get install -y upx ca-certificates
-
 WORKDIR /go/src/app
 COPY . .
 
-RUN go mod download && go vet -v
 # Release builds pass the git tag (vX.Y.Z); it becomes the MCP server version.
 ARG VERSION=dev
-# Build with optimizations: strip debug info, remove build ID, trim paths
-RUN CGO_ENABLED=0 go build -ldflags="-s -w -buildid=false -X main.version=${VERSION}" -trimpath -o /go/bin/app .
-
-# Compress the binary with UPX using ultra-brute for best compression
-RUN upx --ultra-brute /go/bin/app
+# Static binary without symbols, debug info, build ID or local paths.
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /app .
 
 # scratch has no tzdata/netbase/passwd/etc, which distroless bundles but this
 # app never uses (no time zone handling, single static binary, no users/groups).
+# The golang image already has the CA bundle for the HTTPS call to the NYT API.
 FROM scratch
 
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=builder /go/bin/app /
-EXPOSE 8080
+COPY --from=builder /app /app
 ENTRYPOINT ["/app"]

@@ -32,3 +32,6 @@ README.md
 .devcontainer/
 .github/
 images/
+
+# Local build output
+mcp-wordle-go
