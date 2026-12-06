@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
@@ -31,8 +32,9 @@ func main() {
 
 	s.AddTool(tool, getWordleData)
 
+	// log writes to stderr; stdout carries the MCP JSON-RPC stream.
 	if err := server.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+		log.Fatalf("server error: %v", err)
 	}
 }
 
