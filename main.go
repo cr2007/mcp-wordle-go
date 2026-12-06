@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -84,6 +85,10 @@ func getWordleData(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 	date, err := request.RequireString("date")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
+	}
+	// The date goes into the URL path, so accept only a real YYYY-MM-DD date.
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		return mcp.NewToolResultError("date must be a valid date in YYYY-MM-DD format"), nil
 	}
 
 	data, err := fetchWordleData(ctx, date)

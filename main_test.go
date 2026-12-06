@@ -73,6 +73,22 @@ func TestGetWordleData_MissingDate(t *testing.T) {
 	}
 }
 
+func TestGetWordleData_InvalidDate(t *testing.T) {
+	withTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("upstream called for an invalid date: %s", r.URL.Path)
+	})
+
+	for _, date := range []string{"", "2023/01/01", "2023-1-1", "2023-02-30", "Jan 1 2023", "../../x", "2023-01-01?x=1"} {
+		result, err := getWordleData(context.Background(), callRequest(map[string]any{"date": date}))
+		if err != nil {
+			t.Fatalf("date %q: unexpected error: %v", date, err)
+		}
+		if !result.IsError {
+			t.Errorf("date %q: expected an error result", date)
+		}
+	}
+}
+
 func TestGetWordleData_UpstreamError(t *testing.T) {
 	withTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
