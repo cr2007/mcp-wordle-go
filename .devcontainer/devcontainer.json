@@ -1,6 +1,6 @@
 {
 	"name": "Wordle MCP Dev Container",
-	"image": "mcr.microsoft.com/devcontainers/go:1.24",
+	"image": "mcr.microsoft.com/devcontainers/go:1.27",
 	"customizations": {
 		"vscode": {
 			"extensions": [

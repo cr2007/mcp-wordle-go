@@ -1,6 +1,6 @@
 module github.com/cr2007/mcp-wordle-go
 
-go 1.25.5
+go 1.27.4
 
 require github.com/mark3labs/mcp-go v0.55.0
 
