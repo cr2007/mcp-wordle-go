@@ -41,8 +41,6 @@ Add this to your MCP Server configuration:
         "--rm",
         "-i",
         "--init",
-        "-e",
-        "DOCKER_CONTAINER=true",
         "ghcr.io/cr2007/mcp-wordle-go:latest"
       ]
     }
@@ -53,6 +51,9 @@ Add this to your MCP Server configuration:
 > [!IMPORTANT]
 > If you get an error on Claude Desktop for the first time, just make sure to pull the image before running.<br>
 > `docker pull ghcr.io/cr2007/mcp-wordle-go:latest`
+
+> [!TIP]
+> Each [release](https://github.com/cr2007/mcp-wordle-go/pkgs/container/mcp-wordle-go) has its own image tag. To pin a version, use `ghcr.io/cr2007/mcp-wordle-go:vX.Y.Z` in place of `:latest`.
 
 ## Local Setup
 
@@ -67,11 +68,8 @@ Before adding this to your MCP Server, you need to do the following:
 git clone https://github.com/cr2007/mcp-wordle-go
 cd mcp-wordle-go
 
-# Install the dependencies
-go mod tidy
-
 # Build the executable
-go build main.go
+go build -o mcp-wordle-go .
 ```
 
 Add this to your MCP server configuration:
@@ -79,9 +77,9 @@ Add this to your MCP server configuration:
 ```json
 {
   "mcpServers": {
-    "Wordle-MCP-Go":{
-        "command": "ABSOLUTE//PATH//TO//main.go",
-      }
+    "Wordle-MCP-Go": {
+      "command": "/ABSOLUTE/PATH/TO/mcp-wordle-go/mcp-wordle-go"
+    }
   }
 }
 ```
@@ -95,3 +93,5 @@ Add this to your MCP server configuration:
 # Contributing
 
 Contributions are welcome! You may [fork](https://github.com/cr2007/mcp-wordle-go/fork) the repo, create your changes in a branch, and then create a [Pull Request](https://github.com/cr2007/mcp-wordle-go/compare)
+
+To publish a new image, push a tag in the form `vX.Y.Z` (for example `git tag v1.2.3 && git push origin v1.2.3`). The workflow tests the tag, then pushes `:vX.Y.Z` and `:latest` to GHCR.
