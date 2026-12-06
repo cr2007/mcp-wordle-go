@@ -36,6 +36,17 @@ jobs:
             exit 1
           fi
 
+      - name: Check text rules
+        run: |
+          if grep -rn --include='*.go' 'fmt\.Print' .; then
+            echo "::error::Do not print to stdout. It carries the MCP JSON-RPC stream; use log (stderr)."
+            exit 1
+          fi
+          if LC_ALL=C grep -rnIP '\xE2\x80\x94|\xF0\x9F' --exclude-dir=.git .; then
+            echo "::error::Do not use em dashes or emoji."
+            exit 1
+          fi
+
       - name: Build
         run: go build ./...
 
