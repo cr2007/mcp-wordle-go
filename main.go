@@ -1,12 +1,11 @@
+// Mcp-wordle-go is an MCP server that returns the Wordle solution for a date.
+//
+// It speaks JSON-RPC on stdin and stdout, and gets each solution from the NYT Wordle API.
 package main
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"io"
 	"log"
-	"net/http"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -16,95 +15,44 @@ import (
 // version is set at build time with -ldflags "-X main.version=vX.Y.Z".
 var version = "dev"
 
+// main serves [newServer] on stdin and stdout until the client closes stdin.
+// Logs go to stderr, because stdout carries the JSON-RPC stream.
 func main() {
-	s := server.NewMCPServer(
-		"Wordle MCP",
-		version,
-		server.WithToolCapabilities(false),
-	)
-
-	tool := mcp.NewTool("get_wordle_solution",
-		mcp.WithDescription("Fetches the Wordle of a particular date provided between 2021-05-19 to 23 days future"),
-		mcp.WithString("date",
-			mcp.Required(),
-			mcp.Description("The date to be passed on to the Wordle API (YYYY-MM-DD format)")),
-	)
-
-	s.AddTool(tool, getWordleData)
-
-	// log writes to stderr; stdout carries the MCP JSON-RPC stream.
-	if err := server.ServeStdio(s); err != nil {
+	if err := server.ServeStdio(newServer()); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
 
-// wordleAPIBaseURL is a var (not a const) so tests can point it at an
-// httptest.Server instead of the real NYT API.
-var wordleAPIBaseURL = "https://www.nytimes.com/svc/wordle/v2"
-
-// httpClient has a timeout, so a stalled upstream cannot hang a tool call.
-var httpClient = &http.Client{Timeout: 10 * time.Second}
-
-// WordleAPIData is the shape of a single day's response from the Wordle API.
-type WordleAPIData struct {
-	ID              int    `json:"id"`
-	Solution        string `json:"solution"`
-	PrintDate       string `json:"print_date"`
-	DaysSinceLaunch int    `json:"days_since_launch"`
-	Editor          string `json:"editor"`
+// newServer returns the MCP server with the get_wordle_solution tool, served by [getWordleData].
+func newServer() *server.MCPServer {
+	s := server.NewMCPServer("Wordle MCP", version, server.WithToolCapabilities(false))
+	s.AddTool(mcp.NewTool("get_wordle_solution",
+		mcp.WithDescription("Returns the Wordle solution for a date from 2021-05-19 to 23 days in the future."),
+		mcp.WithString("date", mcp.Required(), mcp.Description("Date in YYYY-MM-DD format")),
+	), getWordleData)
+	return s
 }
 
-// fetchWordleData retrieves and decodes the Wordle solution for the given date.
-func fetchWordleData(ctx context.Context, date string) (*WordleAPIData, error) {
-	url := fmt.Sprintf("%s/%s.json", wordleAPIBaseURL, date)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("unable to build request: %w", err)
-	}
-
-	res, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("unable to execute request: %w", err)
-	}
-	defer res.Body.Close()
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, fmt.Errorf("unable to read response body: %w", err)
-	}
-
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("wordle api returned status %d: %s", res.StatusCode, body)
-	}
-
-	var data WordleAPIData
-	if err := json.Unmarshal(body, &data); err != nil {
-		return nil, fmt.Errorf("unable to parse response: %w", err)
-	}
-
-	return &data, nil
-}
-
+// getWordleData handles a get_wordle_solution call and returns the [WordleAPIData] as JSON.
+// Bad input and upstream failures become tool errors (isError), not JSON-RPC errors.
 func getWordleData(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	// Step 1: Check the date argument.
+	// Step 1.1: Read it.
 	date, err := request.RequireString("date")
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	// The date goes into the URL path, so accept only a real YYYY-MM-DD date.
+	// Step 1.2: Accept only a real YYYY-MM-DD date, because the date goes into the URL path.
 	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		return mcp.NewToolResultError("date must be a valid date in YYYY-MM-DD format"), nil
 	}
 
+	// Step 2: Fetch the solution.
 	data, err := fetchWordleData(ctx, date)
 	if err != nil {
 		return mcp.NewToolResultErrorFromErr("failed to fetch wordle solution", err), nil
 	}
 
-	result, err := mcp.NewToolResultJSON(data)
-	if err != nil {
-		return mcp.NewToolResultErrorFromErr("failed to encode wordle solution", err), nil
-	}
-
-	return result, nil
+	// Step 3: Return it as text and structured content. Marshal cannot fail for this struct.
+	return mcp.NewToolResultJSON(data)
 }
