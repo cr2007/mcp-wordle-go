@@ -8,8 +8,10 @@ WORKDIR /go/src/app
 COPY . .
 
 RUN go mod download && go vet -v
+# Release builds pass the git tag (vX.Y.Z); it becomes the MCP server version.
+ARG VERSION=dev
 # Build with optimizations: strip debug info, remove build ID, trim paths
-RUN CGO_ENABLED=0 go build -ldflags="-s -w -buildid=false" -trimpath -o /go/bin/app .
+RUN CGO_ENABLED=0 go build -ldflags="-s -w -buildid=false -X main.version=${VERSION}" -trimpath -o /go/bin/app .
 
 # Compress the binary with UPX using ultra-brute for best compression
 RUN upx --ultra-brute /go/bin/app

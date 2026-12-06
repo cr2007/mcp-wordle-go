@@ -11,10 +11,13 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
+// version is set at build time with -ldflags "-X main.version=vX.Y.Z".
+var version = "dev"
+
 func main() {
 	s := server.NewMCPServer(
 		"Wordle MCP",
-		"1.0.0",
+		version,
 		server.WithToolCapabilities(false),
 	)
 
