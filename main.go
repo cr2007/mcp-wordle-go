@@ -42,6 +42,9 @@ func main() {
 // httptest.Server instead of the real NYT API.
 var wordleAPIBaseURL = "https://www.nytimes.com/svc/wordle/v2"
 
+// httpClient has a timeout, so a stalled upstream cannot hang a tool call.
+var httpClient = &http.Client{Timeout: 10 * time.Second}
+
 // WordleAPIData is the shape of a single day's response from the Wordle API.
 type WordleAPIData struct {
 	ID              int    `json:"id"`
@@ -60,7 +63,7 @@ func fetchWordleData(ctx context.Context, date string) (*WordleAPIData, error) {
 		return nil, fmt.Errorf("unable to build request: %w", err)
 	}
 
-	res, err := http.DefaultClient.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("unable to execute request: %w", err)
 	}
