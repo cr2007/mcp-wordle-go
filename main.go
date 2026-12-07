@@ -53,6 +53,6 @@ func getWordleData(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallT
 		return mcp.NewToolResultErrorFromErr("failed to fetch wordle solution", err), nil
 	}
 
-	// Step 3: Return it as text and structured content. Marshal cannot fail for this struct.
+	// Step 3: Return it as text and structured content.
 	return mcp.NewToolResultJSON(data)
 }
